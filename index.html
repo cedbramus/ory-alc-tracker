@@ -1,0 +1,1183 @@
+<!DOCTYPE html>
+<html lang="fr" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>ORY ⇄ ALC Tracker — Vueling (VY)</title>
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Chart.js CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <!-- Lucide Icons CDN -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'system-ui', 'sans-serif'] },
+          colors: {
+            slatebg: '#0f172a',
+            slatecard: '#1e293b',
+            slateborder: '#334155',
+            vueling: {
+              400: '#fde047',
+              500: '#facc15',
+              600: '#eab308'
+            },
+            emeralddeal: '#10b981',
+            coralhigh: '#ef4444'
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body {
+      font-family: 'Inter', system-ui, sans-serif;
+      background-color: #0f172a;
+      color: #f8fafc;
+      -webkit-tap-highlight-color: transparent;
+    }
+    /* Custom dark scrollbar */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #0f172a; }
+    ::-webkit-scrollbar-thumb { background: #334155; border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #475569; }
+    /* Smooth range slider */
+    input[type="range"] {
+      accent-color: #facc15;
+    }
+    /* Safe bottom padding for fixed bottom nav */
+    .pb-safe-nav {
+      padding-bottom: calc(5.5rem + env(safe-area-inset-bottom, 0px));
+    }
+    .bottom-nav-safe {
+      padding-bottom: env(safe-area-inset-bottom, 0px);
+    }
+  </style>
+</head>
+<body class="min-h-screen bg-[#0f172a] text-slate-100 antialiased selection:bg-vueling-500 selection:text-slate-950">
+
+  <!-- APP SHELL (Mobile-first centered container) -->
+  <div class="max-w-lg mx-auto min-h-screen flex flex-col bg-[#0f172a] relative shadow-2xl border-x border-slate-800/60">
+
+    <!-- COMPACT STICKY HEADER -->
+    <header class="sticky top-0 z-30 bg-[#0f172a]/95 backdrop-blur-md border-b border-slate-800">
+      <div class="px-4 py-3 flex items-center justify-between gap-3">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <!-- Yellow airplane badge -->
+          <div class="w-9 h-9 rounded-xl bg-vueling-500 text-slate-950 flex items-center justify-center shadow-lg shadow-vueling-500/20 shrink-0">
+            <i data-lucide="plane" class="w-5 h-5"></i>
+          </div>
+          <div class="min-w-0">
+            <div class="flex items-center gap-2">
+              <h1 class="text-base font-extrabold tracking-tight text-white truncate">ORY ⇄ ALC Tracker</h1>
+              <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-vueling-500 text-slate-950 shrink-0">
+                Vueling (VY)
+              </span>
+            </div>
+          </div>
+        </div>
+        <!-- Subtle refresh button -->
+        <button id="btn-header-refresh" aria-label="Synchroniser" class="w-9 h-9 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 flex items-center justify-center transition active:scale-95 shrink-0 cursor-pointer">
+          <i data-lucide="refresh-cw" id="refresh-icon" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <!-- SYNC STATUS BAR -->
+      <div class="px-4 py-1.5 bg-slate-900/90 border-t border-slate-800/80 flex items-center justify-between text-[11px]">
+        <div class="flex items-center gap-2 min-w-0">
+          <span id="sync-dot" class="w-2 h-2 rounded-full bg-slate-500 shrink-0"></span>
+          <span id="sync-status-text" class="text-slate-300 truncate">En attente de configuration Google Sheets</span>
+        </div>
+        <span id="sync-time-text" class="text-slate-500 shrink-0 ml-2">—</span>
+      </div>
+    </header>
+
+    <!-- MAIN SCROLLABLE CONTENT -->
+    <main class="flex-1 px-4 pt-4 pb-safe-nav space-y-4">
+
+      <!-- ================================================================= -->
+      <!-- TAB 1: TABLEAU DE BORD                                            -->
+      <!-- ================================================================= -->
+      <section id="tab-dashboard" class="space-y-4">
+
+        <!-- QUICK FILTER ROW -->
+        <div class="flex items-center justify-between gap-2 flex-wrap">
+          <!-- Editable threshold pill -->
+          <button id="btn-quick-threshold" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-slatecard border border-slateborder text-xs font-semibold text-slate-200 hover:border-vueling-500/60 transition cursor-pointer">
+            <span>Seuil : <strong id="quick-threshold-val" class="text-vueling-500">80 €</strong></span>
+            <i data-lucide="pencil" class="w-3 h-3 text-slate-400"></i>
+          </button>
+
+          <!-- Cadence toggle -->
+          <div class="inline-flex bg-slate-900 p-0.5 rounded-full border border-slate-700/80">
+            <button data-cadence="every3" class="cadence-pill px-3 py-1 rounded-full text-[11px] font-semibold transition cursor-pointer bg-slate-700 text-white">
+              Toutes les 3 sem.
+            </button>
+            <button data-cadence="allEven" class="cadence-pill px-3 py-1 rounded-full text-[11px] font-semibold transition cursor-pointer text-slate-400 hover:text-slate-200">
+              Toutes sem. paires
+            </button>
+          </div>
+        </div>
+
+        <!-- 2-COLUMN SUMMARY KPI CARDS -->
+        <div class="grid grid-cols-2 gap-3">
+          <!-- KPI 1: Prochain vol -->
+          <div class="bg-slatecard rounded-2xl p-3.5 border border-slateborder flex flex-col justify-between shadow-sm">
+            <div>
+              <div class="flex items-center gap-1.5 text-[11px] font-semibold text-slate-400 mb-1">
+                <i data-lucide="plane-takeoff" class="w-3.5 h-3.5 text-slate-400"></i>
+                <span>Prochain vol</span>
+              </div>
+              <div id="kpi-next-dates" class="text-[11px] text-slate-300 font-medium truncate">Ven 15 Jan → Mer 20 Jan</div>
+              <div id="kpi-next-price" class="text-2xl font-extrabold text-white mt-1 tracking-tight">En attente</div>
+            </div>
+            <div class="mt-2">
+              <span id="kpi-next-badge" class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-700/80 text-slate-300">
+                En attente
+              </span>
+            </div>
+          </div>
+
+          <!-- KPI 2: Meilleure opportunité -->
+          <div class="bg-slatecard rounded-2xl p-3.5 border border-slateborder flex flex-col justify-between shadow-sm">
+            <div>
+              <div class="flex items-center gap-1.5 text-[11px] font-semibold text-emerald-400 mb-1">
+                <i data-lucide="badge-check" class="w-3.5 h-3.5"></i>
+                <span>Meilleure opp.</span>
+              </div>
+              <div id="kpi-best-dates" class="text-[11px] text-slate-300 font-medium truncate">Aucun prix relevé</div>
+              <div id="kpi-best-price" class="text-2xl font-extrabold text-white mt-1 tracking-tight">— €</div>
+            </div>
+            <div class="mt-2">
+              <span id="kpi-best-badge" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-700/80 text-slate-300">
+                À suivre
+              </span>
+            </div>
+          </div>
+        </div>
+
+        <!-- INTERACTIVE CHART.JS CARD -->
+        <div class="bg-slatecard rounded-2xl p-4 border border-slateborder shadow-sm">
+          <div class="flex items-start justify-between gap-2 mb-3">
+            <div>
+              <h2 class="text-sm font-bold text-white">Évolution des prix (6 prochains mois)</h2>
+              <p class="text-[11px] text-slate-400 mt-0.5">
+                Seuil d'achat cible : <span id="chart-threshold-label" class="text-vueling-500 font-semibold">80 €</span>
+              </p>
+            </div>
+            <span class="px-2 py-0.5 rounded-md bg-slate-900/80 border border-slate-700 text-[10px] font-semibold text-slate-300">
+              ORY ⇄ ALC
+            </span>
+          </div>
+          <div class="relative w-full h-48">
+            <canvas id="priceChart"></canvas>
+          </div>
+        </div>
+
+        <!-- FLUX D'ALERTES GMAIL CARD -->
+        <div class="bg-slatecard rounded-2xl p-4 border border-slateborder shadow-sm">
+          <div class="flex items-center justify-between mb-3">
+            <div class="flex items-center gap-2">
+              <div class="w-6 h-6 rounded-lg bg-slate-900 border border-slate-700 flex items-center justify-center text-vueling-500">
+                <i data-lucide="mail" class="w-3.5 h-3.5"></i>
+              </div>
+              <h2 class="text-sm font-bold text-white">Flux d'alertes Gmail</h2>
+            </div>
+            <button onclick="switchTab('alerts')" class="text-[11px] font-semibold text-vueling-500 hover:text-vueling-400 cursor-pointer">
+              Tout voir
+            </button>
+          </div>
+          <div id="dashboard-alerts-feed" class="space-y-2.5 text-xs">
+            <!-- Populated by JS -->
+          </div>
+        </div>
+
+        <!-- ROTATIONS LIST -->
+        <div class="space-y-2.5">
+          <div class="flex items-center justify-between px-0.5">
+            <h2 class="text-sm font-bold text-white">Rotations (Ven ≥ 16h00 • Mer ≥ 18h00)</h2>
+            <span id="rotations-count" class="text-[11px] font-medium text-slate-400">0 vols</span>
+          </div>
+          <div id="rotations-container" class="space-y-3">
+            <!-- Populated by JS -->
+          </div>
+        </div>
+      </section>
+
+      <!-- ================================================================= -->
+      <!-- TAB 2: ALERTES                                                    -->
+      <!-- ================================================================= -->
+      <section id="tab-alerts" class="hidden space-y-4">
+        <div class="bg-slatecard rounded-2xl p-4 border border-slateborder">
+          <div class="flex items-center justify-between gap-2 mb-3">
+            <div>
+              <h2 class="text-base font-bold text-white">Historique des alertes Gmail</h2>
+              <p class="text-xs text-slate-400 mt-0.5">Tous les relevés importés depuis votre Google Sheets.</p>
+            </div>
+            <button id="btn-alerts-sync" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-semibold text-white flex items-center gap-1.5 cursor-pointer">
+              <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+              Sync
+            </button>
+          </div>
+          <div id="full-alerts-list" class="space-y-2.5">
+            <!-- Populated by JS -->
+          </div>
+        </div>
+      </section>
+
+      <!-- ================================================================= -->
+      <!-- TAB 3: PARAMÈTRES                                                 -->
+      <!-- ================================================================= -->
+      <section id="tab-settings" class="hidden space-y-4">
+        <!-- Google Apps Script URL card -->
+        <div class="bg-slatecard rounded-2xl p-4 border border-slateborder space-y-3">
+          <div class="flex items-center gap-2">
+            <div class="w-8 h-8 rounded-xl bg-slate-900 border border-slate-700 flex items-center justify-center text-vueling-500">
+              <i data-lucide="link" class="w-4 h-4"></i>
+            </div>
+            <div>
+              <h2 class="text-sm font-bold text-white">Connexion Google Apps Script</h2>
+              <p class="text-[11px] text-slate-400">Collez votre URL Web App se terminant par <code>/exec</code></p>
+            </div>
+          </div>
+
+          <div>
+            <label for="input-api-url" class="block text-xs font-semibold text-slate-300 mb-1.5">URL de l'application Web (/exec)</label>
+            <input
+              type="url"
+              id="input-api-url"
+              placeholder="https://script.google.com/macros/s/.../exec"
+              class="w-full px-3 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-vueling-500 focus:border-transparent"
+            />
+          </div>
+
+          <div class="flex items-center gap-2">
+            <button id="btn-test-sync" class="flex-1 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-vueling-500 hover:bg-vueling-400 text-slate-950 text-xs font-bold shadow transition active:scale-[0.99] cursor-pointer">
+              <i data-lucide="zap" class="w-4 h-4"></i>
+              Tester & Synchroniser
+            </button>
+            <button id="btn-clear-url" class="px-3 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 text-xs font-semibold transition cursor-pointer" title="Effacer l'URL">
+              <i data-lucide="trash-2" class="w-4 h-4"></i>
+            </button>
+          </div>
+          <p id="settings-sync-feedback" class="text-[11px] text-slate-400 hidden"></p>
+        </div>
+
+        <!-- Threshold & Cadence Card -->
+        <div class="bg-slatecard rounded-2xl p-4 border border-slateborder space-y-4">
+          <h2 class="text-sm font-bold text-white flex items-center gap-2">
+            <i data-lucide="sliders-horizontal" class="w-4 h-4 text-vueling-500"></i>
+            Règles de prix & rythme
+          </h2>
+
+          <div>
+            <div class="flex items-center justify-between text-xs mb-1.5">
+              <span class="font-semibold text-slate-300">Seuil « Bon plan » (A/R)</span>
+              <span id="settings-threshold-display" class="font-extrabold text-vueling-500 text-sm">80 €</span>
+            </div>
+            <input type="range" id="settings-threshold-slider" min="40" max="240" step="5" value="80" class="w-full h-2 bg-slate-800 rounded-lg cursor-pointer" />
+            <div class="flex justify-between text-[10px] text-slate-500 mt-1">
+              <span>40 €</span>
+              <span>140 €</span>
+              <span>240 €</span>
+            </div>
+          </div>
+
+          <div>
+            <span class="block text-xs font-semibold text-slate-300 mb-2">Cadence des rotations</span>
+            <div class="grid grid-cols-2 gap-2">
+              <button data-cadence="every3" class="cadence-settings-btn px-3 py-2.5 rounded-xl border text-xs font-semibold transition cursor-pointer">
+                Toutes les 3 sem.
+              </button>
+              <button data-cadence="allEven" class="cadence-settings-btn px-3 py-2.5 rounded-xl border text-xs font-semibold transition cursor-pointer">
+                Toutes sem. paires
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Export / Backup Card -->
+        <div class="bg-slatecard rounded-2xl p-4 border border-slateborder space-y-3">
+          <h2 class="text-sm font-bold text-white flex items-center gap-2">
+            <i data-lucide="download" class="w-4 h-4 text-vueling-500"></i>
+            Export & sauvegarde locale
+          </h2>
+          <div class="grid grid-cols-2 gap-2">
+            <button id="btn-export-csv" class="inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-semibold text-white transition cursor-pointer">
+              <i data-lucide="table" class="w-3.5 h-3.5"></i>
+              Exporter CSV
+            </button>
+            <button id="btn-export-json" class="inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-semibold text-white transition cursor-pointer">
+              <i data-lucide="file-json" class="w-3.5 h-3.5"></i>
+              Exporter JSON
+            </button>
+          </div>
+          <button id="btn-reset-manual" class="w-full py-2 text-[11px] font-semibold text-rose-400 hover:text-rose-300 transition cursor-pointer">
+            Effacer les relevés manuels locaux
+          </button>
+        </div>
+      </section>
+    </main>
+
+    <!-- FIXED BOTTOM NAVIGATION BAR -->
+    <nav class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-lg z-40 bg-[#0f172a]/95 backdrop-blur-lg border-t border-slate-800 bottom-nav-safe">
+      <div class="grid grid-cols-3 h-16">
+        <button data-tab="dashboard" class="nav-tab flex flex-col items-center justify-center gap-1 text-[11px] font-semibold transition cursor-pointer text-vueling-500">
+          <i data-lucide="layout-dashboard" class="w-5 h-5"></i>
+          <span>Tableau de bord</span>
+        </button>
+        <button data-tab="alerts" class="nav-tab flex flex-col items-center justify-center gap-1 text-[11px] font-semibold transition cursor-pointer text-slate-400 hover:text-slate-200 relative">
+          <div class="relative">
+            <i data-lucide="bell" class="w-5 h-5"></i>
+            <span id="nav-alerts-badge" class="hidden absolute -top-1 -right-2 min-w-[16px] h-4 px-1 rounded-full bg-vueling-500 text-slate-950 text-[9px] font-extrabold flex items-center justify-center">0</span>
+          </div>
+          <span>Alertes</span>
+        </button>
+        <button data-tab="settings" class="nav-tab flex flex-col items-center justify-center gap-1 text-[11px] font-semibold transition cursor-pointer text-slate-400 hover:text-slate-200">
+          <i data-lucide="settings" class="w-5 h-5"></i>
+          <span>Paramètres</span>
+        </button>
+      </div>
+    </nav>
+  </div>
+
+  <!-- QUICK MANUAL EDIT MODAL -->
+  <div id="edit-modal" class="fixed inset-0 z-50 hidden items-end sm:items-center justify-center bg-black/70 backdrop-blur-sm p-0 sm:p-4">
+    <div class="bg-slatecard w-full max-w-md rounded-t-3xl sm:rounded-2xl border border-slateborder shadow-2xl overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-700/80 flex items-center justify-between">
+        <div>
+          <h3 class="text-sm font-bold text-white">Saisie rapide du prix A/R</h3>
+          <p id="edit-modal-subtitle" class="text-[11px] text-slate-400 mt-0.5">--</p>
+        </div>
+        <button id="edit-modal-close" class="p-1.5 rounded-lg bg-slate-800 text-slate-300 hover:text-white cursor-pointer">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <form id="edit-form" class="p-5 space-y-4">
+        <input type="hidden" id="edit-rotation-id" />
+        <div>
+          <label for="edit-price-input" class="block text-xs font-semibold text-slate-300 mb-1.5">Prix Aller-Retour constaté (€)</label>
+          <input type="number" id="edit-price-input" step="0.01" min="0" placeholder="Ex: 74.50" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-base font-bold text-white focus:outline-none focus:ring-2 focus:ring-vueling-500" />
+        </div>
+        <div>
+          <label for="edit-note-input" class="block text-xs font-semibold text-slate-300 mb-1.5">Note (optionnel)</label>
+          <input type="text" id="edit-note-input" placeholder="Ex: Tarif Basic, vol VY8047 16h55" class="w-full px-3.5 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-vueling-500" />
+        </div>
+        <div class="flex items-center gap-2 pt-1">
+          <button type="button" id="edit-modal-delete" class="px-3.5 py-2.5 rounded-xl bg-slate-800 hover:bg-rose-950 text-rose-400 text-xs font-semibold transition cursor-pointer">
+            Effacer
+          </button>
+          <button type="submit" class="flex-1 px-4 py-2.5 rounded-xl bg-vueling-500 hover:bg-vueling-400 text-slate-950 text-xs font-bold shadow transition cursor-pointer">
+            Enregistrer le prix
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- TOAST -->
+  <div id="toast" class="fixed top-20 left-1/2 -translate-x-1/2 z-50 hidden pointer-events-none">
+    <div class="bg-slate-800 text-white px-4 py-2.5 rounded-full shadow-xl border border-slate-600 text-xs font-semibold flex items-center gap-2 whitespace-nowrap">
+      <i data-lucide="check-circle-2" class="w-4 h-4 text-vueling-500"></i>
+      <span id="toast-msg">Enregistré</span>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // STATE, PERSISTENCE & DATE / ROTATION UTILITIES
+    // =========================================================================
+    const STORAGE_KEY = 'ory_alc_tracker_state_v2';
+    const DEFAULT_STATE = {
+      apiUrl: '',
+      threshold: 80,
+      cadence: 'every3', // 'every3' | 'allEven'
+      manualPrices: {},
+      cachedAlerts: [],
+      lastSyncAt: null,
+      lastSyncError: null
+    };
+
+    let state = loadState();
+    let activeTab = 'dashboard';
+    let priceChart = null;
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return { ...DEFAULT_STATE };
+        const parsed = JSON.parse(raw);
+        return {
+          ...DEFAULT_STATE,
+          ...parsed,
+          manualPrices: parsed.manualPrices || {},
+          cachedAlerts: Array.isArray(parsed.cachedAlerts) ? parsed.cachedAlerts : []
+        };
+      } catch (e) {
+        return { ...DEFAULT_STATE };
+      }
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {
+        console.warn('Impossible de sauvegarder dans localStorage', e);
+      }
+    }
+
+    const MONTHS_SHORT_FR = ['Jan', 'Fév', 'Mar', 'Avr', 'Mai', 'Juin', 'Juil', 'Aoû', 'Sep', 'Oct', 'Nov', 'Déc'];
+    const MONTHS_MATCH_FR = [
+      ['jan', 0], ['fév', 1], ['fev', 1], ['mar', 2], ['avr', 3], ['mai', 4],
+      ['juin', 5], ['juil', 6], ['aoû', 7], ['aou', 7], ['sep', 8], ['oct', 9],
+      ['nov', 10], ['déc', 11], ['dec', 11]
+    ];
+    const DAYS_SHORT_FR = ['Dim', 'Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam'];
+
+    function toISODate(d) {
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, '0');
+      const day = String(d.getDate()).padStart(2, '0');
+      return `${y}-${m}-${day}`;
+    }
+
+    function formatCardDate(d) {
+      return `${DAYS_SHORT_FR[d.getDay()]} ${d.getDate()} ${MONTHS_SHORT_FR[d.getMonth()]}`;
+    }
+
+    function formatShortChartDate(d) {
+      return `${d.getDate()} ${MONTHS_SHORT_FR[d.getMonth()]}`;
+    }
+
+    function formatPrice(val) {
+      if (val === null || val === undefined || isNaN(val)) return '— €';
+      return `${Number(val).toLocaleString('fr-FR', { minimumFractionDigits: Number(val) % 1 === 0 ? 0 : 2, maximumFractionDigits: 2 })} €`;
+    }
+
+    function getISOWeek(date) {
+      const d = new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()));
+      const dayNum = d.getUTCDay() || 7;
+      d.setUTCDate(d.getUTCDate() + 4 - dayNum);
+      const yearStart = new Date(Date.UTC(d.getUTCFullYear(), 0, 1));
+      return Math.ceil((((d - yearStart) / 86400000) + 1) / 7);
+    }
+
+    function getVuelingUrl(r) {
+      const dep = toISODate(r.depDate);
+      const ret = toISODate(r.retDate);
+      return `https://www.google.com/travel/flights?q=Flights%20to%20ALC%20from%20ORY%20on%20${dep}%20through%20${ret}%20Vueling`;
+    }
+
+    function matchAlertToRotation(alert, depDate, retDate) {
+      const text = `${alert.datesVol || ''} ${alert.objet || ''}`.toLowerCase();
+      if (!text.trim()) return false;
+
+      const depDay = depDate.getDate();
+      const depMonth = depDate.getMonth();
+      const retDay = retDate.getDate();
+      const retMonth = retDate.getMonth();
+
+      // Check numeric format DD/MM
+      const depNumeric = `${String(depDay).padStart(2, '0')}/${String(depMonth + 1).padStart(2, '0')}`;
+      const retNumeric = `${String(retDay).padStart(2, '0')}/${String(retMonth + 1).padStart(2, '0')}`;
+      if (text.includes(depNumeric) && text.includes(retNumeric)) return true;
+
+      // Check French text format (e.g. "15 janv" or "20 jan")
+      const matchesDate = (day, monthIdx) => {
+        const monthTokens = MONTHS_MATCH_FR.filter(([, m]) => m === monthIdx).map(([t]) => t);
+        return monthTokens.some(tok => {
+          const re = new RegExp(`\\b0?${day}\\s*${tok}`, 'i');
+          return re.test(text);
+        });
+      };
+
+      return matchesDate(depDay, depMonth) || matchesDate(retDay, retMonth);
+    }
+
+    function generateRotations() {
+      const rotations = [];
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+
+      // End boundary: 6 months from today
+      const endDate = new Date(today);
+      endDate.setMonth(endDate.getMonth() + 6);
+
+      // Find the first upcoming Friday
+      const cursor = new Date(today);
+      const dayOfWeek = cursor.getDay(); // 0=Sun..5=Fri..6=Sat
+      const daysUntilFriday = (5 - dayOfWeek + 7) % 7;
+      cursor.setDate(cursor.getDate() + daysUntilFriday);
+
+      const stepWeeks = state.cadence === 'every3' ? 3 : 2;
+      let started = false;
+
+      while (cursor <= endDate) {
+        const depWeek = getISOWeek(cursor);
+        const isEven = depWeek % 2 === 0;
+
+        if (!started) {
+          if (isEven) {
+            started = true;
+          } else {
+            cursor.setDate(cursor.getDate() + 7);
+            continue;
+          }
+        }
+
+        if (isEven) {
+          const depDate = new Date(cursor);
+          const retDate = new Date(cursor);
+          retDate.setDate(retDate.getDate() + 5); // Friday -> Wednesday
+          const retWeek = getISOWeek(retDate);
+          const id = `${toISODate(depDate)}_${toISODate(retDate)}`;
+
+          // Match Gmail alerts (latest first)
+          let matchedAlert = null;
+          if (state.cachedAlerts.length > 0) {
+            const matching = state.cachedAlerts
+              .filter(a => a && a.prix !== undefined && a.prix !== '' && !isNaN(Number(a.prix)))
+              .filter(a => matchAlertToRotation(a, depDate, retDate))
+              .sort((a, b) => String(b.dateReleve || '').localeCompare(String(a.dateReleve || '')));
+            if (matching.length > 0) matchedAlert = matching[0];
+          }
+
+          const manual = state.manualPrices[id];
+          let price = null;
+          let source = null;
+          let note = '';
+
+          if (manual && typeof manual.price === 'number' && !isNaN(manual.price)) {
+            price = manual.price;
+            source = 'manual';
+            note = manual.note || '';
+          } else if (matchedAlert) {
+            price = Number(matchedAlert.prix);
+            source = 'gmail';
+            note = matchedAlert.objet || '';
+          }
+
+          rotations.push({
+            id,
+            depDate,
+            retDate,
+            depWeek,
+            retWeek,
+            price,
+            source,
+            note
+          });
+        }
+
+        cursor.setDate(cursor.getDate() + stepWeeks * 7);
+      }
+
+      return rotations;
+    }
+
+    // =========================================================================
+    // GOOGLE APPS SCRIPT SYNC (JSONP — ZERO CORS)
+    // =========================================================================
+    function fetchJsonp(baseUrl, timeoutMs = 10000) {
+      return new Promise((resolve, reject) => {
+        const callbackName = 'oryAlcJsonpCb_' + Date.now() + '_' + Math.floor(Math.random() * 100000);
+        const script = document.createElement('script');
+        let settled = false;
+
+        const cleanup = () => {
+          if (script.parentNode) script.parentNode.removeChild(script);
+          try { delete window[callbackName]; } catch (e) { window[callbackName] = undefined; }
+        };
+
+        const timer = setTimeout(() => {
+          if (settled) return;
+          settled = true;
+          cleanup();
+          reject(new Error('Délai d’attente dépassé (10 s)'));
+        }, timeoutMs);
+
+        window[callbackName] = (data) => {
+          if (settled) return;
+          settled = true;
+          clearTimeout(timer);
+          cleanup();
+          resolve(data);
+        };
+
+        script.onerror = () => {
+          if (settled) return;
+          settled = true;
+          clearTimeout(timer);
+          cleanup();
+          reject(new Error('Impossible de charger le script JSONP'));
+        };
+
+        const separator = baseUrl.includes('?') ? '&' : '?';
+        script.src = `${baseUrl}${separator}callback=${encodeURIComponent(callbackName)}&_t=${Date.now()}`;
+        script.async = true;
+        document.body.appendChild(script);
+      });
+    }
+
+    async function syncFromSheet(silent = false) {
+      const url = (state.apiUrl || '').trim();
+      const icon = document.getElementById('refresh-icon');
+      const feedback = document.getElementById('settings-sync-feedback');
+
+      if (!url) {
+        state.lastSyncError = null;
+        renderSyncStatus();
+        if (!silent) {
+          showToast('Configurez votre URL /exec dans Paramètres');
+          switchTab('settings');
+        }
+        return;
+      }
+
+      icon.classList.add('animate-spin');
+      if (feedback) {
+        feedback.classList.remove('hidden', 'text-emerald-400', 'text-rose-400');
+        feedback.classList.add('text-slate-300');
+        feedback.textContent = 'Synchronisation JSONP en cours avec Google Sheets...';
+      }
+
+      try {
+        const data = await fetchJsonp(url, 10000);
+        const rawList = data && (data['relevés'] || data.releves || []);
+        state.cachedAlerts = Array.isArray(rawList) ? rawList : [];
+        state.lastSyncAt = (data && data.updatedAt) || new Date().toISOString();
+        state.lastSyncError = null;
+        saveState();
+        renderAll();
+
+        const msg = state.cachedAlerts.length
+          ? `${state.cachedAlerts.length} alerte(s) importée(s) avec succès`
+          : 'Synchronisé via Google Flights • En attente des premières alertes';
+
+        if (feedback) {
+          feedback.classList.remove('text-slate-300', 'text-rose-400');
+          feedback.classList.add('text-emerald-400');
+          feedback.textContent = msg;
+        }
+        if (!silent) showToast(msg);
+      } catch (err) {
+        state.lastSyncError = 'Échec JSONP : vérifiez l’URL /exec et le redéploiement';
+        saveState();
+        renderSyncStatus();
+        if (feedback) {
+          feedback.classList.remove('text-slate-300', 'text-emerald-400');
+          feedback.classList.add('text-rose-400');
+          feedback.textContent = 'Connexion impossible. Vérifiez que doGet(e) gère callback, que vous avez déployé une "Nouvelle version" et que l’accès est sur "Tout le monde".';
+        }
+        if (!silent) showToast('Erreur de synchronisation');
+      } finally {
+        icon.classList.remove('animate-spin');
+      }
+    }
+
+    // =========================================================================
+    // RENDERING
+    // =========================================================================
+    function renderAll() {
+      const rotations = generateRotations();
+      renderSyncStatus();
+      renderControls();
+      renderKPIs(rotations);
+      renderChart(rotations);
+      renderAlertsFeed();
+      renderRotationsList(rotations);
+      lucide.createIcons();
+    }
+
+    function renderSyncStatus() {
+      const dot = document.getElementById('sync-dot');
+      const txt = document.getElementById('sync-status-text');
+      const timeTxt = document.getElementById('sync-time-text');
+
+      if (!state.apiUrl) {
+        dot.className = 'w-2 h-2 rounded-full bg-amber-400 shrink-0';
+        txt.textContent = 'En attente de configuration Google Sheets';
+        timeTxt.textContent = 'Local';
+        return;
+      }
+
+      if (state.lastSyncError) {
+        dot.className = 'w-2 h-2 rounded-full bg-coralhigh shrink-0';
+        txt.textContent = state.lastSyncError;
+        timeTxt.textContent = 'Erreur';
+        return;
+      }
+
+      dot.className = 'w-2 h-2 rounded-full bg-emeralddeal shrink-0';
+      txt.textContent = state.cachedAlerts.length
+        ? `Synchronisé via Google Flights • ${state.cachedAlerts.length} alerte(s)`
+        : 'Synchronisé via Google Flights • En attente des premières alertes';
+
+      if (state.lastSyncAt) {
+        const d = new Date(state.lastSyncAt);
+        timeTxt.textContent = d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+      } else {
+        timeTxt.textContent = 'Jamais';
+      }
+    }
+
+    function renderControls() {
+      document.getElementById('quick-threshold-val').textContent = `${state.threshold} €`;
+      document.getElementById('chart-threshold-label').textContent = `${state.threshold} €`;
+      document.getElementById('settings-threshold-display').textContent = `${state.threshold} €`;
+      document.getElementById('settings-threshold-slider').value = state.threshold;
+      document.getElementById('input-api-url').value = state.apiUrl || '';
+
+      document.querySelectorAll('.cadence-pill').forEach(btn => {
+        const active = btn.dataset.cadence === state.cadence;
+        btn.className = `cadence-pill px-3 py-1 rounded-full text-[11px] font-semibold transition cursor-pointer ${
+          active ? 'bg-slate-700 text-white shadow-sm' : 'text-slate-400 hover:text-slate-200'
+        }`;
+      });
+
+      document.querySelectorAll('.cadence-settings-btn').forEach(btn => {
+        const active = btn.dataset.cadence === state.cadence;
+        btn.className = `cadence-settings-btn px-3 py-2.5 rounded-xl border text-xs font-semibold transition cursor-pointer ${
+          active
+            ? 'bg-vueling-500/15 border-vueling-500 text-vueling-500'
+            : 'bg-slate-900 border-slate-700 text-slate-300 hover:border-slate-600'
+        }`;
+      });
+
+      const badge = document.getElementById('nav-alerts-badge');
+      if (state.cachedAlerts.length > 0) {
+        badge.textContent = state.cachedAlerts.length > 99 ? '99+' : state.cachedAlerts.length;
+        badge.classList.remove('hidden');
+      } else {
+        badge.classList.add('hidden');
+      }
+    }
+
+    function renderKPIs(rotations) {
+      const th = state.threshold;
+
+      // KPI 1: Prochain vol
+      const next = rotations[0];
+      if (next) {
+        document.getElementById('kpi-next-dates').textContent = `${formatCardDate(next.depDate)} → ${formatCardDate(next.retDate)}`;
+        document.getElementById('kpi-next-price').textContent = next.price !== null ? formatPrice(next.price) : 'En attente';
+        const nextBadge = document.getElementById('kpi-next-badge');
+        if (next.price === null) {
+          nextBadge.textContent = 'En attente';
+          nextBadge.className = 'inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-700/80 text-slate-300';
+        } else if (next.price <= th) {
+          nextBadge.textContent = 'BON PLAN';
+          nextBadge.className = 'inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/20 text-emerald-400 border border-emerald-500/30';
+        } else if (next.price <= th + 40) {
+          nextBadge.textContent = 'Moyen';
+          nextBadge.className = 'inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/20 text-amber-400 border border-amber-500/30';
+        } else {
+          nextBadge.textContent = 'Prix élevé';
+          nextBadge.className = 'inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-500/20 text-rose-400 border border-rose-500/30';
+        }
+      }
+
+      // KPI 2: Meilleure opportunité
+      const priced = rotations.filter(r => r.price !== null);
+      if (priced.length > 0) {
+        const best = priced.reduce((a, b) => a.price <= b.price ? a : b);
+        document.getElementById('kpi-best-dates').textContent = `${formatCardDate(best.depDate)} → ${formatCardDate(best.retDate)}`;
+        document.getElementById('kpi-best-price').textContent = formatPrice(best.price);
+        const bestBadge = document.getElementById('kpi-best-badge');
+        if (best.price <= th) {
+          bestBadge.textContent = 'BON PLAN';
+          bestBadge.className = 'inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/20 text-emerald-400 border border-emerald-500/30';
+        } else {
+          bestBadge.textContent = 'MEILLEUR PRIX';
+          bestBadge.className = 'inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-vueling-500/20 text-vueling-400 border border-vueling-500/30';
+        }
+      } else {
+        document.getElementById('kpi-best-dates').textContent = 'Aucun prix relevé';
+        document.getElementById('kpi-best-price').textContent = '— €';
+        const bestBadge = document.getElementById('kpi-best-badge');
+        bestBadge.textContent = 'À suivre';
+        bestBadge.className = 'inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-700/80 text-slate-300';
+      }
+    }
+
+    function renderChart(rotations) {
+      const ctx = document.getElementById('priceChart').getContext('2d');
+      const th = state.threshold;
+      const labels = rotations.map(r => formatShortChartDate(r.depDate));
+      const prices = rotations.map(r => r.price);
+      const thresholdLine = rotations.map(() => th);
+      const pointColors = rotations.map(r => {
+        if (r.price === null) return '#475569';
+        if (r.price <= th) return '#10b981';
+        if (r.price <= th + 40) return '#f59e0b';
+        return '#ef4444';
+      });
+
+      if (priceChart) priceChart.destroy();
+
+      const validPrices = prices.filter(p => p !== null);
+      const maxVal = Math.max(th + 40, ...validPrices, 140);
+
+      priceChart = new Chart(ctx, {
+        type: 'line',
+        data: {
+          labels,
+          datasets: [
+            {
+              label: 'Prix A/R (€)',
+              data: prices,
+              borderColor: '#facc15',
+              backgroundColor: 'rgba(250, 204, 21, 0.12)',
+              borderWidth: 2.5,
+              tension: 0.35,
+              fill: true,
+              spanGaps: true,
+              pointRadius: 5,
+              pointHoverRadius: 7,
+              pointBackgroundColor: pointColors,
+              pointBorderColor: '#0f172a',
+              pointBorderWidth: 2
+            },
+            {
+              label: `Seuil : ${th} €`,
+              data: thresholdLine,
+              borderColor: '#facc15',
+              borderWidth: 1.5,
+              borderDash: [5, 5],
+              pointRadius: 0,
+              fill: false
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          interaction: { mode: 'index', intersect: false },
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              backgroundColor: '#0f172a',
+              titleColor: '#f8fafc',
+              bodyColor: '#e2e8f0',
+              borderColor: '#334155',
+              borderWidth: 1,
+              padding: 10,
+              cornerRadius: 10,
+              callbacks: {
+                label: (item) => {
+                  if (item.datasetIndex === 1) return `Seuil cible : ${th} €`;
+                  return item.raw === null ? 'Prix : En attente' : `Prix A/R : ${item.raw} €`;
+                }
+              }
+            }
+          },
+          scales: {
+            y: {
+              beginAtZero: true,
+              suggestedMax: maxVal,
+              grid: { color: 'rgba(51, 65, 85, 0.45)' },
+              ticks: {
+                color: '#94a3b8',
+                font: { size: 10, family: 'Inter' },
+                callback: v => v + ' €'
+              }
+            },
+            x: {
+              grid: { display: false },
+              ticks: {
+                color: '#94a3b8',
+                font: { size: 10, family: 'Inter' }
+              }
+            }
+          }
+        }
+      });
+    }
+
+    function renderAlertsFeed() {
+      const dashFeed = document.getElementById('dashboard-alerts-feed');
+      const fullList = document.getElementById('full-alerts-list');
+      const alerts = [...state.cachedAlerts].sort((a, b) => String(b.dateReleve || '').localeCompare(String(a.dateReleve || '')));
+
+      if (alerts.length === 0) {
+        const emptyHtml = `
+          <div class="text-center py-4 px-3 rounded-xl bg-slate-900/60 border border-dashed border-slate-700/80">
+            <p class="text-xs text-slate-400">En attente de connexion ou des premières alertes Google Flights...</p>
+            ${!state.apiUrl ? `<button onclick="switchTab('settings')" class="mt-2 text-[11px] font-bold text-vueling-500 hover:underline cursor-pointer">Configurer l'URL /exec →</button>` : ''}
+          </div>
+        `;
+        dashFeed.innerHTML = emptyHtml;
+        fullList.innerHTML = emptyHtml;
+        return;
+      }
+
+      const renderItem = (a) => {
+        const p = Number(a.prix);
+        const isGood = !isNaN(p) && p <= state.threshold;
+        return `
+          <div class="p-3 rounded-xl bg-slate-900/70 border border-slate-800 flex items-start justify-between gap-3">
+            <div class="min-w-0">
+              <div class="flex items-center gap-2">
+                <span class="w-2 h-2 rounded-full ${isGood ? 'bg-emeralddeal' : 'bg-vueling-500'} shrink-0"></span>
+                <span class="text-xs font-semibold text-white truncate">${a.datesVol || 'Dates à vérifier'}</span>
+              </div>
+              <p class="text-[11px] text-slate-400 mt-0.5 line-clamp-1">${a.objet || 'Alerte Google Flights'}</p>
+              <span class="text-[10px] text-slate-500">${a.dateReleve || ''}</span>
+            </div>
+            <div class="text-right shrink-0">
+              <span class="text-sm font-extrabold ${isGood ? 'text-emerald-400' : 'text-white'}">${formatPrice(p)}</span>
+            </div>
+          </div>
+        `;
+      };
+
+      dashFeed.innerHTML = alerts.slice(0, 5).map(renderItem).join('');
+      fullList.innerHTML = alerts.map(renderItem).join('');
+    }
+
+    function getStatusBadgeHtml(price, th) {
+      if (price === null) {
+        return `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-700/80 text-slate-300">En attente</span>`;
+      }
+      if (price <= th) {
+        return `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">Bon plan</span>`;
+      }
+      if (price <= th + 40) {
+        return `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/20 text-amber-400 border border-amber-500/30">Moyen</span>`;
+      }
+      return `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-500/20 text-rose-400 border border-rose-500/30">Prix élevé</span>`;
+    }
+
+    function renderRotationsList(rotations) {
+      const container = document.getElementById('rotations-container');
+      const th = state.threshold;
+      document.getElementById('rotations-count').textContent = `${rotations.length} rotation${rotations.length > 1 ? 's' : ''}`;
+
+      container.innerHTML = rotations.map(r => {
+        const isDeal = r.price !== null && r.price <= th;
+        const cardBorder = isDeal ? 'border-emerald-500/50 shadow-emerald-500/10 shadow-md' : 'border-slateborder';
+        const btnLabel = isDeal ? 'Acheter sur Vueling' : 'Voir sur Vueling';
+        const btnClass = isDeal
+          ? 'bg-vueling-500 hover:bg-vueling-400 text-slate-950 font-bold'
+          : 'bg-slate-800 hover:bg-slate-700 text-slate-100 border border-slate-600 font-semibold';
+
+        return `
+          <article class="bg-slatecard rounded-2xl p-4 border ${cardBorder} space-y-3 transition">
+            <div class="flex items-start justify-between gap-3">
+              <div class="min-w-0">
+                <div class="flex items-center gap-2 mb-1">
+                  <span class="px-2 py-0.5 rounded-md bg-slate-900 border border-slate-700 text-[10px] font-bold text-slate-200">
+                    S${r.depWeek}→S${r.retWeek}
+                  </span>
+                  ${getStatusBadgeHtml(r.price, th)}
+                </div>
+                <div class="text-sm font-bold text-white">
+                  ${formatCardDate(r.depDate)} → ${formatCardDate(r.retDate)}
+                </div>
+                <div class="text-[11px] text-slate-400 mt-0.5">
+                  Aller ≥ 16:00 • Retour ≥ 18:00
+                </div>
+              </div>
+              <div class="text-right shrink-0">
+                <div class="text-xl font-extrabold ${isDeal ? 'text-emerald-400' : 'text-white'} tracking-tight">
+                  ${formatPrice(r.price)}
+                </div>
+                <div class="text-[10px] text-slate-400">
+                  ${r.source === 'gmail' ? 'Via Gmail' : r.source === 'manual' ? 'Saisie manuelle' : 'A/R TTC'}
+                </div>
+              </div>
+            </div>
+
+            ${r.note ? `<div class="text-[11px] text-vueling-400 bg-vueling-500/10 border border-vueling-500/20 rounded-lg px-2.5 py-1.5">${r.note}</div>` : ''}
+
+            <div class="flex items-center gap-2 pt-0.5">
+              <button onclick="openEditModal('${r.id}')" class="w-10 h-9 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 hover:text-white flex items-center justify-center transition cursor-pointer shrink-0" title="Saisir un prix manuellement">
+                <i data-lucide="pencil" class="w-4 h-4"></i>
+              </button>
+              <a href="${getVuelingUrl(r)}" target="_blank" rel="noopener" class="flex-1 h-9 rounded-xl ${btnClass} text-xs flex items-center justify-center gap-1.5 transition active:scale-[0.98]">
+                <span>${btnLabel}</span>
+                <i data-lucide="external-link" class="w-3.5 h-3.5"></i>
+              </a>
+            </div>
+          </article>
+        `;
+      }).join('');
+    }
+
+    // =========================================================================
+    // NAVIGATION & MODALS
+    // =========================================================================
+    function switchTab(tabName) {
+      activeTab = tabName;
+      document.getElementById('tab-dashboard').classList.toggle('hidden', tabName !== 'dashboard');
+      document.getElementById('tab-alerts').classList.toggle('hidden', tabName !== 'alerts');
+      document.getElementById('tab-settings').classList.toggle('hidden', tabName !== 'settings');
+
+      document.querySelectorAll('.nav-tab').forEach(btn => {
+        const active = btn.dataset.tab === tabName;
+        btn.classList.toggle('text-vueling-500', active);
+        btn.classList.toggle('text-slate-400', !active);
+      });
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function openEditModal(id) {
+      const r = generateRotations().find(x => x.id === id);
+      if (!r) return;
+      document.getElementById('edit-rotation-id').value = id;
+      document.getElementById('edit-modal-subtitle').textContent = `S${r.depWeek}→S${r.retWeek} • ${formatCardDate(r.depDate)} → ${formatCardDate(r.retDate)}`;
+      document.getElementById('edit-price-input').value = r.price !== null ? r.price : '';
+      document.getElementById('edit-note-input').value = r.note || '';
+
+      const modal = document.getElementById('edit-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeEditModal() {
+      const modal = document.getElementById('edit-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      document.getElementById('toast-msg').textContent = msg;
+      el.classList.remove('hidden');
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => el.classList.add('hidden'), 2400);
+    }
+
+    // Export helpers
+    function downloadFile(content, filename, mime) {
+      const blob = new Blob([content], { type: mime });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    }
+
+    // =========================================================================
+    // EVENT LISTENERS
+    // =========================================================================
+    document.querySelectorAll('.nav-tab').forEach(btn => {
+      btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+    });
+
+    document.getElementById('btn-header-refresh').addEventListener('click', () => syncFromSheet(false));
+    document.getElementById('btn-alerts-sync').addEventListener('click', () => syncFromSheet(false));
+
+    document.getElementById('btn-quick-threshold').addEventListener('click', () => {
+      switchTab('settings');
+    });
+
+    document.querySelectorAll('.cadence-pill, .cadence-settings-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.cadence = btn.dataset.cadence;
+        saveState();
+        renderAll();
+      });
+    });
+
+    document.getElementById('settings-threshold-slider').addEventListener('input', (e) => {
+      state.threshold = Number(e.target.value);
+      saveState();
+      renderAll();
+    });
+
+    document.getElementById('btn-test-sync').addEventListener('click', () => {
+      const url = document.getElementById('input-api-url').value.trim();
+      state.apiUrl = url;
+      saveState();
+      syncFromSheet(false);
+    });
+
+    document.getElementById('btn-clear-url').addEventListener('click', () => {
+      state.apiUrl = '';
+      state.cachedAlerts = [];
+      state.lastSyncAt = null;
+      state.lastSyncError = null;
+      saveState();
+      renderAll();
+      showToast('URL supprimée');
+    });
+
+    document.getElementById('edit-modal-close').addEventListener('click', closeEditModal);
+    document.getElementById('edit-form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const id = document.getElementById('edit-rotation-id').value;
+      const val = document.getElementById('edit-price-input').value;
+      const note = document.getElementById('edit-note-input').value.trim();
+      if (val !== '') {
+        state.manualPrices[id] = {
+          price: Number(val),
+          note,
+          updatedAt: new Date().toISOString()
+        };
+        saveState();
+        renderAll();
+        showToast('Prix enregistré !');
+      }
+      closeEditModal();
+    });
+
+    document.getElementById('edit-modal-delete').addEventListener('click', () => {
+      const id = document.getElementById('edit-rotation-id').value;
+      delete state.manualPrices[id];
+      saveState();
+      renderAll();
+      closeEditModal();
+      showToast('Relevé manuel effacé');
+    });
+
+    document.getElementById('btn-export-csv').addEventListener('click', () => {
+      const rows = generateRotations();
+      const lines = ['Semaines;Date Aller;Date Retour;Prix A/R (EUR);Source;Note'];
+      rows.forEach(r => {
+        lines.push([
+          `S${r.depWeek}->S${r.retWeek}`,
+          toISODate(r.depDate),
+          toISODate(r.retDate),
+          r.price !== null ? r.price : '',
+          r.source || '',
+          `"${(r.note || '').replace(/"/g, '""')}"`
+        ].join(';'));
+      });
+      downloadFile('\uFEFF' + lines.join('\n'), 'ory-alc-tracker.csv', 'text/csv;charset=utf-8;');
+      showToast('CSV téléchargé');
+    });
+
+    document.getElementById('btn-export-json').addEventListener('click', () => {
+      downloadFile(JSON.stringify(state, null, 2), 'ory-alc-tracker-backup.json', 'application/json');
+      showToast('JSON téléchargé');
+    });
+
+    document.getElementById('btn-reset-manual').addEventListener('click', () => {
+      state.manualPrices = {};
+      saveState();
+      renderAll();
+      showToast('Relevés manuels effacés');
+    });
+
+    // Init
+    window.addEventListener('DOMContentLoaded', () => {
+      renderAll();
+      // Only auto-sync on load if user has previously configured an API URL
+      if (state.apiUrl) {
+        syncFromSheet(true);
+      }
+    });
+  </script>
+</body>
+</html>
