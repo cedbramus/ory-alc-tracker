@@ -614,19 +614,28 @@
         let data;
         let fetchErrorMsg = '';
         try {
-          // 1. Essai direct fetch() (recommandé sur GitHub Pages / HTTPS)
+          // 1. Essai direct fetch() avec timeout strict de 8s (recommandé sur GitHub Pages / HTTPS)
           const sep = url.includes('?') ? '&' : '?';
-          const res = await fetch(`${url}${sep}_t=${Date.now()}`, {
-            method: 'GET',
-            redirect: 'follow',
-            cache: 'no-store'
-          });
-          if (!res.ok) throw new Error('HTTP ' + res.status);
-          data = await res.json();
+          const controller = new AbortController();
+          const fetchTimer = setTimeout(() => controller.abort(), 8000);
+          try {
+            const res = await fetch(`${url}${sep}_t=${Date.now()}`, {
+              method: 'GET',
+              redirect: 'follow',
+              cache: 'no-store',
+              signal: controller.signal
+            });
+            if (!res.ok) throw new Error('HTTP ' + res.status);
+            data = await res.json();
+          } finally {
+            clearTimeout(fetchTimer);
+          }
         } catch (fetchErr) {
-          fetchErrorMsg = fetchErr && fetchErr.message ? fetchErr.message : String(fetchErr);
+          fetchErrorMsg = fetchErr && fetchErr.name === 'AbortError'
+            ? 'Timeout fetch (8s)'
+            : (fetchErr && fetchErr.message ? fetchErr.message : String(fetchErr));
           // 2. Secours automatique JSONP (utile en local file:// ou si CORS bloque)
-          data = await fetchJsonp(url, 10000);
+          data = await fetchJsonp(url, 8000);
         }
 
         const rawList = data && (data['relevés'] || data.releves || []);
