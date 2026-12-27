@@ -597,6 +597,13 @@
       }
 
       icon.classList.add('animate-spin');
+      // Réinitialise immédiatement le bandeau du haut pendant la tentative
+      const syncDot = document.getElementById('sync-dot');
+      const syncTxt = document.getElementById('sync-status-text');
+      const syncTime = document.getElementById('sync-time-text');
+      if (syncDot) syncDot.className = 'w-2 h-2 rounded-full bg-vueling-500 animate-pulse shrink-0';
+      if (syncTxt) syncTxt.textContent = 'Synchronisation en cours…';
+      if (syncTime) syncTime.textContent = '…';
       if (feedback) {
         feedback.classList.remove('hidden', 'text-emerald-400', 'text-rose-400');
         feedback.classList.add('text-slate-300');
