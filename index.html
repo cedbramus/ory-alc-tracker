@@ -414,12 +414,7 @@
         const raw = localStorage.getItem(STORAGE_KEY);
         if (!raw) return { ...DEFAULT_STATE };
         const parsed = JSON.parse(raw);
-        return {
-          ...DEFAULT_STATE,
-          ...parsed,
-          manualPrices: parsed.manualPrices || {},
-          cachedAlerts: Array.isArray(parsed.cachedAlerts) ? parsed.cachedAlerts : []
-        };
+        return { ...DEFAULT_STATE, ...parsed };
       } catch (e) {
         return { ...DEFAULT_STATE };
       }
@@ -433,34 +428,7 @@
       }
     }
 
-    const MONTHS_SHORT_FR = ['Jan', 'Fév', 'Mar', 'Avr', 'Mai', 'Juin', 'Juil', 'Aoû', 'Sep', 'Oct', 'Nov', 'Déc'];
-    const MONTHS_MATCH_FR = [
-      ['jan', 0], ['fév', 1], ['fev', 1], ['mar', 2], ['avr', 3], ['mai', 4],
-      ['juin', 5], ['juil', 6], ['aoû', 7], ['aou', 7], ['sep', 8], ['oct', 9],
-      ['nov', 10], ['déc', 11], ['dec', 11]
-    ];
-    const DAYS_SHORT_FR = ['Dim', 'Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam'];
-
-    function toISODate(d) {
-      const y = d.getFullYear();
-      const m = String(d.getMonth() + 1).padStart(2, '0');
-      const day = String(d.getDate()).padStart(2, '0');
-      return `${y}-${m}-${day}`;
-    }
-
-    function formatCardDate(d) {
-      return `${DAYS_SHORT_FR[d.getDay()]} ${d.getDate()} ${MONTHS_SHORT_FR[d.getMonth()]}`;
-    }
-
-    function formatShortChartDate(d) {
-      return `${d.getDate()} ${MONTHS_SHORT_FR[d.getMonth()]}`;
-    }
-
-    function formatPrice(val) {
-      if (val === null || val === undefined || isNaN(val)) return '— €';
-      return `${Number(val).toLocaleString('fr-FR', { minimumFractionDigits: Number(val) % 1 === 0 ? 0 : 2, maximumFractionDigits: 2 })} €`;
-    }
-
+    // ISO week number helper
     function getISOWeek(date) {
       const d = new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()));
       const dayNum = d.getUTCDay() || 7;
@@ -469,175 +437,162 @@
       return Math.ceil((((d - yearStart) / 86400000) + 1) / 7);
     }
 
+    function toISODate(date) {
+      const y = date.getFullYear();
+      const m = String(date.getMonth() + 1).padStart(2, '0');
+      const d = String(date.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+
+    const MONTHS_SHORT = ['Jan', 'Fév', 'Mar', 'Avr', 'Mai', 'Juin', 'Juil', 'Aoû', 'Sep', 'Oct', 'Nov', 'Déc'];
+    const DAYS_SHORT = ['Dim', 'Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam'];
+
+    function formatCardDate(date) {
+      return `${DAYS_SHORT[date.getDay()]} ${date.getDate()} ${MONTHS_SHORT[date.getMonth()]}`;
+    }
+
+    function formatShortChartDate(date) {
+      return `${date.getDate()} ${MONTHS_SHORT[date.getMonth()]}`;
+    }
+
+    function formatPrice(val) {
+      if (val === null || val === undefined || isNaN(val)) return '— €';
+      const n = Number(val);
+      return Number.isInteger(n) ? `${n} €` : `${n.toFixed(2).replace('.', ',')} €`;
+    }
+
     function getVuelingUrl(r) {
       const dep = toISODate(r.depDate);
       const ret = toISODate(r.retDate);
-      return `https://www.google.com/travel/flights?q=Flights%20to%20ALC%20from%20ORY%20on%20${dep}%20through%20${ret}%20Vueling`;
+      return `https://www.google.com/travel/flights?q=Flights%20from%20ORY%20to%20ALC%20on%20${dep}%20through%20${ret}%20Vueling`;
     }
 
-    function matchAlertToRotation(alert, depDate, retDate) {
-      const text = `${alert.datesVol || ''} ${alert.objet || ''}`.toLowerCase();
-      if (!text.trim()) return false;
+    function matchAlertToRotation(depDate, retDate) {
+      if (!state.cachedAlerts || !state.cachedAlerts.length) return null;
+      const depDay = String(depDate.getDate());
+      const depMonth = MONTHS_SHORT[depDate.getMonth()].toLowerCase().slice(0, 3);
+      const retDay = String(retDate.getDate());
+      const retMonth = MONTHS_SHORT[retDate.getMonth()].toLowerCase().slice(0, 3);
 
-      const depDay = depDate.getDate();
-      const depMonth = depDate.getMonth();
-      const retDay = retDate.getDate();
-      const retMonth = retDate.getMonth();
+      const matched = state.cachedAlerts.filter(a => {
+        const hay = `${a.datesVol || ''} ${a.objet || ''}`.toLowerCase();
+        return hay.includes(depDay) && hay.includes(depMonth) && hay.includes(retDay) && hay.includes(retMonth);
+      });
 
-      // Check numeric format DD/MM
-      const depNumeric = `${String(depDay).padStart(2, '0')}/${String(depMonth + 1).padStart(2, '0')}`;
-      const retNumeric = `${String(retDay).padStart(2, '0')}/${String(retMonth + 1).padStart(2, '0')}`;
-      if (text.includes(depNumeric) && text.includes(retNumeric)) return true;
-
-      // Check French text format (e.g. "15 janv" or "20 jan")
-      const matchesDate = (day, monthIdx) => {
-        const monthTokens = MONTHS_MATCH_FR.filter(([, m]) => m === monthIdx).map(([t]) => t);
-        return monthTokens.some(tok => {
-          const re = new RegExp(`\\b0?${day}\\s*${tok}`, 'i');
-          return re.test(text);
-        });
-      };
-
-      return matchesDate(depDay, depMonth) || matchesDate(retDay, retMonth);
+      if (!matched.length) return null;
+      matched.sort((a, b) => String(b.dateReleve || '').localeCompare(String(a.dateReleve || '')));
+      const latest = matched[0];
+      const p = Number(String(latest.prix).replace(',', '.').replace(/[^\d.]/g, ''));
+      return isNaN(p) ? null : { price: p, note: latest.objet || '' };
     }
 
     function generateRotations() {
-      const rotations = [];
-      const today = new Date();
-      today.setHours(0, 0, 0, 0);
+      const results = [];
+      const start = new Date();
+      start.setHours(0, 0, 0, 0);
+      // Advance to the next Friday
+      const diffToFri = (5 - start.getDay() + 7) % 7;
+      let cursor = new Date(start);
+      cursor.setDate(cursor.getDate() + diffToFri);
 
-      // End boundary: 6 months from today
-      const endDate = new Date(today);
-      endDate.setMonth(endDate.getMonth() + 6);
+      const end = new Date(start);
+      end.setMonth(end.getMonth() + 6);
 
-      // Find the first upcoming Friday
-      const cursor = new Date(today);
-      const dayOfWeek = cursor.getDay(); // 0=Sun..5=Fri..6=Sat
-      const daysUntilFriday = (5 - dayOfWeek + 7) % 7;
-      cursor.setDate(cursor.getDate() + daysUntilFriday);
+      let lastEvenAdded = null;
+      while (cursor <= end) {
+        const wk = getISOWeek(cursor);
+        if (wk % 2 === 0) {
+          const shouldAdd =
+            state.cadence === 'allEven' ||
+            lastEvenAdded === null ||
+            (cursor - lastEvenAdded) / (86400000 * 7) >= 3;
 
-      const stepWeeks = state.cadence === 'every3' ? 3 : 2;
-      let started = false;
+          if (shouldAdd) {
+            const depDate = new Date(cursor);
+            const retDate = new Date(cursor);
+            retDate.setDate(retDate.getDate() + 5); // Wednesday of following odd week
 
-      while (cursor <= endDate) {
-        const depWeek = getISOWeek(cursor);
-        const isEven = depWeek % 2 === 0;
+            const id = `${toISODate(depDate)}_${toISODate(retDate)}`;
+            const manual = state.manualPrices && state.manualPrices[id];
+            const gmail = matchAlertToRotation(depDate, retDate);
 
-        if (!started) {
-          if (isEven) {
-            started = true;
-          } else {
-            cursor.setDate(cursor.getDate() + 7);
-            continue;
+            let price = null;
+            let source = null;
+            let note = '';
+
+            if (manual && manual.price !== undefined) {
+              price = Number(manual.price);
+              source = 'manual';
+              note = manual.note || '';
+            } else if (gmail) {
+              price = gmail.price;
+              source = 'gmail';
+              note = gmail.note || '';
+            }
+
+            results.push({
+              id,
+              depDate,
+              retDate,
+              depWeek: wk,
+              retWeek: getISOWeek(retDate),
+              price,
+              source,
+              note
+            });
+            lastEvenAdded = new Date(cursor);
           }
         }
-
-        if (isEven) {
-          const depDate = new Date(cursor);
-          const retDate = new Date(cursor);
-          retDate.setDate(retDate.getDate() + 5); // Friday -> Wednesday
-          const retWeek = getISOWeek(retDate);
-          const id = `${toISODate(depDate)}_${toISODate(retDate)}`;
-
-          // Match Gmail alerts (latest first)
-          let matchedAlert = null;
-          if (state.cachedAlerts.length > 0) {
-            const matching = state.cachedAlerts
-              .filter(a => a && a.prix !== undefined && a.prix !== '' && !isNaN(Number(a.prix)))
-              .filter(a => matchAlertToRotation(a, depDate, retDate))
-              .sort((a, b) => String(b.dateReleve || '').localeCompare(String(a.dateReleve || '')));
-            if (matching.length > 0) matchedAlert = matching[0];
-          }
-
-          const manual = state.manualPrices[id];
-          let price = null;
-          let source = null;
-          let note = '';
-
-          if (manual && typeof manual.price === 'number' && !isNaN(manual.price)) {
-            price = manual.price;
-            source = 'manual';
-            note = manual.note || '';
-          } else if (matchedAlert) {
-            price = Number(matchedAlert.prix);
-            source = 'gmail';
-            note = matchedAlert.objet || '';
-          }
-
-          rotations.push({
-            id,
-            depDate,
-            retDate,
-            depWeek,
-            retWeek,
-            price,
-            source,
-            note
-          });
-        }
-
-        cursor.setDate(cursor.getDate() + stepWeeks * 7);
+        cursor.setDate(cursor.getDate() + 7);
       }
-
-      return rotations;
+      return results;
     }
 
-    // =========================================================================
-    // GOOGLE APPS SCRIPT SYNC (JSONP — ZERO CORS)
-    // =========================================================================
-    function fetchJsonp(baseUrl, timeoutMs = 10000) {
+    function fetchJsonp(url, timeoutMs = 10000) {
       return new Promise((resolve, reject) => {
-        const callbackName = 'oryAlcJsonpCb_' + Date.now() + '_' + Math.floor(Math.random() * 100000);
+        const cbName = '__jsonp_cb_' + Date.now() + '_' + Math.floor(Math.random() * 10000);
         const script = document.createElement('script');
-        let settled = false;
+        let timer = null;
 
-        const cleanup = () => {
+        function cleanup() {
+          if (timer) clearTimeout(timer);
           if (script.parentNode) script.parentNode.removeChild(script);
-          try { delete window[callbackName]; } catch (e) { window[callbackName] = undefined; }
-        };
+          try { delete window[cbName]; } catch (e) { window[cbName] = undefined; }
+        }
 
-        const timer = setTimeout(() => {
-          if (settled) return;
-          settled = true;
+        window[cbName] = (payload) => {
           cleanup();
-          reject(new Error('Délai d’attente dépassé (10 s)'));
-        }, timeoutMs);
-
-        window[callbackName] = (data) => {
-          if (settled) return;
-          settled = true;
-          clearTimeout(timer);
-          cleanup();
-          resolve(data);
+          resolve(payload);
         };
 
         script.onerror = () => {
-          if (settled) return;
-          settled = true;
-          clearTimeout(timer);
           cleanup();
-          reject(new Error('Impossible de charger le script JSONP'));
+          reject(new Error('JSONP script error'));
         };
 
-        const separator = baseUrl.includes('?') ? '&' : '?';
-        script.src = `${baseUrl}${separator}callback=${encodeURIComponent(callbackName)}&_t=${Date.now()}`;
-        script.async = true;
-        document.body.appendChild(script);
+        timer = setTimeout(() => {
+          cleanup();
+          reject(new Error('JSONP timeout'));
+        }, timeoutMs);
+
+        const sep = url.includes('?') ? '&' : '?';
+        script.src = `${url}${sep}callback=${cbName}&_t=${Date.now()}`;
+        document.head.appendChild(script);
       });
     }
 
     async function syncFromSheet(silent = false) {
-      const url = (state.apiUrl || '').trim();
       const icon = document.getElementById('refresh-icon');
       const feedback = document.getElementById('settings-sync-feedback');
+      const url = (state.apiUrl || '').trim();
 
       if (!url) {
-        state.lastSyncError = null;
-        renderSyncStatus();
-        if (!silent) {
-          showToast('Configurez votre URL /exec dans Paramètres');
-          switchTab('settings');
+        if (feedback) {
+          feedback.classList.remove('hidden', 'text-emerald-400', 'text-rose-400');
+          feedback.classList.add('text-slate-300');
+          feedback.textContent = 'Veuillez coller votre URL Google Apps Script se terminant par /exec.';
         }
+        if (!silent) showToast('Configurez l’URL /exec dans Paramètres');
         return;
       }
 
@@ -645,11 +600,26 @@
       if (feedback) {
         feedback.classList.remove('hidden', 'text-emerald-400', 'text-rose-400');
         feedback.classList.add('text-slate-300');
-        feedback.textContent = 'Synchronisation JSONP en cours avec Google Sheets...';
+        feedback.textContent = 'Synchronisation en cours…';
       }
 
       try {
-        const data = await fetchJsonp(url, 10000);
+        let data;
+        try {
+          // 1. Essai direct fetch() (recommandé sur GitHub Pages / HTTPS)
+          const sep = url.includes('?') ? '&' : '?';
+          const res = await fetch(`${url}${sep}_t=${Date.now()}`, {
+            method: 'GET',
+            redirect: 'follow',
+            cache: 'no-store'
+          });
+          if (!res.ok) throw new Error('HTTP ' + res.status);
+          data = await res.json();
+        } catch (fetchErr) {
+          // 2. Secours automatique JSONP (utile en local file:// ou si CORS bloque)
+          data = await fetchJsonp(url, 10000);
+        }
+
         const rawList = data && (data['relevés'] || data.releves || []);
         state.cachedAlerts = Array.isArray(rawList) ? rawList : [];
         state.lastSyncAt = (data && data.updatedAt) || new Date().toISOString();
