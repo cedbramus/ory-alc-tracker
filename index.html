@@ -605,6 +605,7 @@
 
       try {
         let data;
+        let fetchErrorMsg = '';
         try {
           // 1. Essai direct fetch() (recommandé sur GitHub Pages / HTTPS)
           const sep = url.includes('?') ? '&' : '?';
@@ -616,6 +617,7 @@
           if (!res.ok) throw new Error('HTTP ' + res.status);
           data = await res.json();
         } catch (fetchErr) {
+          fetchErrorMsg = fetchErr && fetchErr.message ? fetchErr.message : String(fetchErr);
           // 2. Secours automatique JSONP (utile en local file:// ou si CORS bloque)
           data = await fetchJsonp(url, 10000);
         }
@@ -638,13 +640,14 @@
         }
         if (!silent) showToast(msg);
       } catch (err) {
-        state.lastSyncError = 'Échec JSONP : vérifiez l’URL /exec et le redéploiement';
+        const jsonpErrorMsg = err && err.message ? err.message : String(err);
+        state.lastSyncError = 'Échec de synchronisation';
         saveState();
         renderSyncStatus();
         if (feedback) {
           feedback.classList.remove('text-slate-300', 'text-emerald-400');
           feedback.classList.add('text-rose-400');
-          feedback.textContent = 'Connexion impossible. Vérifiez que doGet(e) gère callback, que vous avez déployé une "Nouvelle version" et que l’accès est sur "Tout le monde".';
+          feedback.textContent = `Détail technique — fetch: ${fetchErrorMsg || 'échec'} | JSONP: ${jsonpErrorMsg}`;
         }
         if (!silent) showToast('Erreur de synchronisation');
       } finally {
